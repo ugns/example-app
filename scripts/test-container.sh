@@ -1,0 +1,82 @@
+#!/usr/bin/env bash
+# Rootful Podman integration test. Uses isolated, disposable resources.
+set -euo pipefail
+suffix="$$"
+image="localhost/example-app:test-$suffix"
+name="example-app-test-$suffix"
+volume="example-app-test-$suffix"
+cleanup() {
+    podman rm -f "$name" >/dev/null 2>&1 || true
+    podman volume rm "$volume" >/dev/null 2>&1 || true
+    podman image rm "$image" >/dev/null 2>&1 || true
+}
+trap cleanup EXIT
+
+base="$(awk '$1 == "FROM" && $2 ~ /^docker[.]io\// {print $2; exit}' Containerfile)"
+podman manifest inspect "$base" | python3 -c '
+import json, sys
+platforms = {(m.get("platform", {}).get("os"), m.get("platform", {}).get("architecture")) for m in json.load(sys.stdin)["manifests"]}
+assert {("linux", "amd64"), ("linux", "arm64")} <= platforms, platforms
+'
+podman build --format oci --build-arg APP_VERSION=0.0.0-test \
+    --build-arg VCS_REF="$(git rev-parse HEAD)" -t "$image" .
+podman image inspect "$image" | python3 -c '
+import json, sys
+c = json.load(sys.stdin)[0]["Config"]
+assert c["User"] == "10001:10001", c
+assert c["Labels"]["org.opencontainers.image.version"] == "0.0.0-test"
+'
+podman volume create "$volume"
+start() {
+    podman run -d --name "$name" --read-only --read-only-tmpfs=false \
+        --cap-drop=ALL --security-opt=no-new-privileges \
+        --tmpfs /run/example-app:rw,nosuid,nodev,noexec,size=1m,uid=10001,gid=10001,mode=0700 \
+        -v "$volume:/var/lib/example-app:U" \
+        -p 127.0.0.1::8080 "$image"
+    port="$(podman port "$name" 8080/tcp | head -n1)"
+    url="http://$port"
+    curl -fsS --retry 15 --retry-connrefused --retry-delay 1 --max-time 8 "$url/health"
+    podman healthcheck run "$name"
+}
+request() {
+    local method="$1" path="$2" expected="$3"
+    curl -fsS --max-time 10 -X "$method" "$url$path" |
+        python3 -c 'import json,sys; assert json.load(sys.stdin) == json.loads(sys.argv[1])' "$expected"
+}
+stop() {
+    podman stop --time 35 "$name"
+    podman inspect "$name" | python3 -c '
+import json, sys
+state = json.load(sys.stdin)[0]["State"]
+assert state["ExitCode"] == 0 and not state["OOMKilled"], state
+'
+    podman logs "$name" 2>&1 | grep -F "Shutting down: Master"
+}
+start
+podman exec "$name" python -c '
+import os
+from pathlib import Path
+assert (os.getuid(), os.getgid()) == (10001, 10001)
+status = Path("/proc/1/status").read_text().splitlines()
+assert "NoNewPrivs:\t1" in status
+assert next(s for s in status if s.startswith("CapEff:")).split()[1] == "0000000000000000"
+assert os.statvfs("/").f_flag & os.ST_RDONLY
+assert not os.access("/opt/example-app/app.py", os.W_OK)
+assert os.access("/var/lib/example-app", os.W_OK)
+assert os.access("/run/example-app", os.W_OK)
+'
+request GET / '{"application":"example-app","version":"0.0.0-test"}'
+request GET /counter '{"counter":0}'
+request POST /counter '{"counter":1}'
+request POST /counter '{"counter":2}'
+stop
+podman start "$name"
+curl -fsS --retry 15 --retry-connrefused --retry-delay 1 --max-time 8 "$url/health"
+request GET /counter '{"counter":2}'
+stop
+podman rm "$name"
+start
+request GET /counter '{"counter":2}'
+request POST /counter '{"counter":3}'
+stop
+echo "Podman runtime, restart and replacement tests passed"

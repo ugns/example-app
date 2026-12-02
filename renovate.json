@@ -3,7 +3,8 @@
   "extends": [
     "config:recommended",
     "helpers:pinGitHubActionDigests",
-    "customManagers:githubActionsVersions"
+    "customManagers:githubActionsVersions",
+    "docker:pinDigests"
   ],
   "semanticCommits": "enabled",
   "dependencyDashboard": {
@@ -12,5 +13,27 @@
   "automerge": false,
   "lockFileMaintenance": {
     "enabled": true
-  }
+  },
+  "packageRules": [
+    {
+      "description": "Require approval for Python runtime minor and major upgrades",
+      "matchPackageNames": [
+        "python",
+        "docker.io/library/python",
+        "library/python",
+        "actions/python-versions"
+      ],
+      "matchManagers": [
+        "pep621",
+        "github-actions",
+        "dockerfile"
+      ],
+      "matchUpdateTypes": [
+        "major",
+        "minor"
+      ],
+      "dependencyDashboardApproval": true,
+      "separateMinorPatch": true
+    }
+  ]
 }

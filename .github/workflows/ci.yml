@@ -22,12 +22,6 @@ jobs:
           python-version: "3.14"
       - name: Install dependency manager
         run: python -m pip install uv==0.13.12
-      - name: Generate initial lock for review (temporary)
-        if: ${{ hashFiles('uv.lock') == '' }}
-        run: |
-          uv lock
-          sed 's/^/LOCKLINE:/' uv.lock
-          exit 1
       - name: Install locked dependencies
         run: uv sync --locked
       - name: Lint

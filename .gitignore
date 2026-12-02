@@ -221,3 +221,8 @@ __marimo__/
 
 # Streamlit
 .streamlit/secrets.toml
+
+# Local reference application data
+.local-data/
+counter.db
+counter.db-*

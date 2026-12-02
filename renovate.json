@@ -6,7 +6,9 @@
     "customManagers:githubActionsVersions"
   ],
   "semanticCommits": "enabled",
-  "dependencyDashboard": true,
+  "dependencyDashboard": {
+    "enabled": true
+  },
   "automerge": false,
   "lockFileMaintenance": {
     "enabled": true

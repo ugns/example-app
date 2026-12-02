@@ -65,6 +65,8 @@ sudo podman run -d --name example-app \
   --read-only --read-only-tmpfs=false \
   --cap-drop=ALL --security-opt=no-new-privileges \
   --tmpfs /run/example-app:rw,nosuid,nodev,noexec,size=1m,uid=10001,gid=10001,mode=0700 \
+  --health-cmd "python -c \"import urllib.request; urllib.request.urlopen('http://127.0.0.1:8080/health', timeout=8).close()\"" \
+  --health-interval=30s --health-timeout=10s --health-retries=3 \
   -v app-data:/var/lib/example-app:U \
   -p 127.0.0.1:8080:8080 localhost/example-app:dev
 ```
@@ -93,6 +95,10 @@ sudo podman rm example-app
 Repeat the run command with the same app-data volume and verify that the counter
 retains its value. Do not delete the named volume unless data loss is intended.
 
+The OCI image does not embed a Docker-specific HEALTHCHECK instruction; Podman
+supplies the health command at runtime (Quadlet will own it in the infrastructure
+repository). The base image uses a digest-only reference for Podman compatibility;
+the adjacent tag comment is maintained with the digest by Renovate.
 The base image is pinned to a multi-platform index digest, and runtime packages
 are installed from uv.lock without development dependencies or source builds.
 The build stage keeps uv out of the runtime image. CI verifies the base index

@@ -19,7 +19,7 @@ platforms = {(m.get("platform", {}).get("os"), m.get("platform", {}).get("archit
 assert {("linux", "amd64"), ("linux", "arm64")} <= platforms, platforms
 '
 podman build --format oci --build-arg APP_VERSION=0.0.0-test \
-    --build-arg VCS_REF="$(git rev-parse HEAD)" -t "$image" .
+    --build-arg VCS_REF="$(git -c safe.directory="$PWD" rev-parse HEAD)" -t "$image" .
 podman image inspect "$image" | python3 -c '
 import json, sys
 c = json.load(sys.stdin)[0]["Config"]
@@ -31,6 +31,8 @@ start() {
     podman run -d --name "$name" --read-only --read-only-tmpfs=false \
         --cap-drop=ALL --security-opt=no-new-privileges \
         --tmpfs /run/example-app:rw,nosuid,nodev,noexec,size=1m,uid=10001,gid=10001,mode=0700 \
+        --health-cmd "python -c \"import urllib.request; urllib.request.urlopen('http://127.0.0.1:8080/health', timeout=8).close()\"" \
+        --health-interval=30s --health-timeout=10s --health-retries=3 \
         -v "$volume:/var/lib/example-app:U" \
         -p 127.0.0.1::8080 "$image"
     port="$(podman port "$name" 8080/tcp | head -n1)"
@@ -71,6 +73,8 @@ request POST /counter '{"counter":1}'
 request POST /counter '{"counter":2}'
 stop
 podman start "$name"
+port="$(podman port "$name" 8080/tcp | head -n1)"
+url="http://$port"
 curl -fsS --retry 15 --retry-connrefused --retry-delay 1 --max-time 8 "$url/health"
 request GET /counter '{"counter":2}'
 stop

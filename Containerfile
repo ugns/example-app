@@ -1,4 +1,5 @@
-FROM docker.io/library/python:3.14.10-slim-trixie@sha256:f57c4c23b985d95deea5bc5249e2f9c8a512b4cc9d5d3fd31900cbd2f5f0a604 AS base
+FROM docker.io/library/python@sha256:f57c4c23b985d95deea5bc5249e2f9c8a512b4cc9d5d3fd31900cbd2f5f0a604 AS base
+# Python base tag: 3.14.10-slim-trixie
 
 FROM base AS build
 # renovate: datasource=pypi depName=uv
@@ -34,5 +35,4 @@ COPY LICENSE ./
 USER 10001:10001
 EXPOSE 8080
 STOPSIGNAL SIGTERM
-HEALTHCHECK --interval=30s --timeout=10s --start-period=10s --retries=3 CMD ["python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8080/health', timeout=8).close()"]
 CMD ["gunicorn", "--bind", "0.0.0.0:8080", "--workers", "1", "--worker-tmp-dir", "/run/example-app", "--graceful-timeout", "25", "--access-logfile", "-", "--error-logfile", "-", "app:create_app()"]

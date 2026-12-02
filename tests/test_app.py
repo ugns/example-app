@@ -1,3 +1,4 @@
+import os
 import sqlite3
 from concurrent.futures import ThreadPoolExecutor
 from contextlib import closing
@@ -109,3 +110,34 @@ def test_lock_contention(application, tmp_path):
         assert response.json == {"error": "database unavailable"}
         db.rollback()
     assert application.test_client().post("/counter").json == {"counter": 1}
+
+
+def test_concurrent_initialization(tmp_path, monkeypatch):
+    monkeypatch.setenv("APP_DATA_DIR", str(tmp_path))
+
+    def initialize(_):
+        return create_app().test_client().get("/counter").json
+
+    with ThreadPoolExecutor(max_workers=8) as executor:
+        assert list(executor.map(initialize, range(16))) == [{"counter": 0}] * 16
+
+
+def test_missing_counter_fails_restart(application, tmp_path):
+    with closing(sqlite3.connect(tmp_path / "counter.db")) as db, db:
+        db.execute("DELETE FROM counter")
+    with pytest.raises(sqlite3.DatabaseError):
+        create_app()
+
+
+def test_health_reports_unwritable_journal_directory(application, tmp_path):
+    if not hasattr(os, "geteuid") or os.geteuid() == 0:
+        pytest.skip("Directory permissions are not enforced for root")
+    tmp_path.chmod(0o555)
+    try:
+        client = application.test_client()
+        assert client.get("/counter").json == {"counter": 0}
+        assert client.get("/health").status_code == 503
+        assert client.post("/counter").status_code == 503
+    finally:
+        tmp_path.chmod(0o700)
+    assert application.test_client().get("/counter").json == {"counter": 0}

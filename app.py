@@ -19,15 +19,22 @@ def connect(path: Path, *, create: bool = False) -> sqlite3.Connection:
 def initialize(path: Path) -> None:
     """Create the singleton counter without resetting existing state."""
     with closing(connect(path, create=True)) as db, db:
-        db.execute(
-            """
-            CREATE TABLE IF NOT EXISTS counter (
-                id INTEGER PRIMARY KEY CHECK (id = 1),
-                value INTEGER NOT NULL CHECK (typeof(value) = 'integer' AND value >= 0)
+        # Serialize initialization and commit the schema and initial row together.
+        db.execute("BEGIN IMMEDIATE")
+        exists = db.execute(
+            "SELECT 1 FROM sqlite_schema WHERE type = 'table' AND name = 'counter'"
+        ).fetchone()
+        if exists is None:
+            db.execute(
+                """
+                CREATE TABLE counter (
+                    id INTEGER PRIMARY KEY CHECK (id = 1),
+                    value INTEGER NOT NULL CHECK (typeof(value) = 'integer' AND value >= 0)
+                )
+                """
             )
-            """
-        )
-        db.execute("INSERT INTO counter VALUES (1, 0) ON CONFLICT(id) DO NOTHING")
+            db.execute("INSERT INTO counter VALUES (1, 0)")
+        # A missing or invalid row in an existing database is not a fresh counter.
         read_counter(db)
 
 
@@ -54,10 +61,11 @@ def create_app() -> Flask:
     def health():
         try:
             with closing(connect(path)) as db:
-                # Verify the counter and acquire a write transaction without changing data.
+                # Exercise an actual journal write and discard the change.
                 db.execute("BEGIN IMMEDIATE")
-                read_counter(db)
-                db.execute("UPDATE counter SET value = value WHERE id = 1")
+                value = read_counter(db)
+                probe = 1 if value == 0 else value - 1
+                db.execute("UPDATE counter SET value = ? WHERE id = 1", (probe,))
                 db.rollback()
         except sqlite3.Error:
             current_app.logger.exception("Database health check failed")

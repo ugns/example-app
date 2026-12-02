@@ -38,7 +38,10 @@ Restart Gunicorn with the same data directory and check the counter again.
 SQLite initializes a singleton counter without resetting existing state. Each
 increment is an atomic SQL update; concurrent requests use independent connections.
 A bounded five-second SQLite busy timeout limits lock waits. Database errors return
-HTTP 503 without disclosing diagnostics to clients.
+HTTP 503 without disclosing diagnostics to clients. The health check exercises an
+actual SQLite journal write and rolls it back; it never commits a counter change.
+An existing database with a missing or invalid counter row fails startup rather
+than silently resetting persisted data.
 
 The deployment defaults are TCP 8080 (configured by the server) and
 `/var/lib/example-app/counter.db`. Provision the writable data directory before

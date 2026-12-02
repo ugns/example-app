@@ -6,9 +6,14 @@ image="localhost/example-app:test-$suffix"
 name="example-app-test-$suffix"
 volume="example-app-test-$suffix"
 cleanup() {
+    local rc=$?
+    if (( rc != 0 )); then
+        podman logs "$name" >&2 || true
+    fi
     podman rm -f "$name" >/dev/null 2>&1 || true
     podman volume rm "$volume" >/dev/null 2>&1 || true
     podman image rm "$image" >/dev/null 2>&1 || true
+    return "$rc"
 }
 trap cleanup EXIT
 
@@ -30,7 +35,7 @@ podman volume create "$volume"
 start() {
     podman run -d --name "$name" --read-only --read-only-tmpfs=false \
         --cap-drop=ALL --security-opt=no-new-privileges \
-        --tmpfs /run/example-app:rw,nosuid,nodev,noexec,size=1m,uid=10001,gid=10001,mode=0700 \
+        --tmpfs /run/example-app:rw,nosuid,nodev,noexec,size=1m,mode=0700,U \
         --health-cmd "python -c \"import urllib.request; urllib.request.urlopen('http://127.0.0.1:8080/health', timeout=8).close()\"" \
         --health-interval=30s --health-timeout=10s --health-retries=3 \
         -v "$volume:/var/lib/example-app:U" \
@@ -57,6 +62,7 @@ assert state["ExitCode"] == 0 and not state["OOMKilled"], state
 start
 podman exec "$name" python -c '
 import os
+import stat
 from pathlib import Path
 assert (os.getuid(), os.getgid()) == (10001, 10001)
 status = Path("/proc/1/status").read_text().splitlines()
@@ -66,6 +72,10 @@ assert os.statvfs("/").f_flag & os.ST_RDONLY
 assert not os.access("/opt/example-app/app.py", os.W_OK)
 assert os.access("/var/lib/example-app", os.W_OK)
 assert os.access("/run/example-app", os.W_OK)
+worker_dir = os.stat("/run/example-app")
+assert (worker_dir.st_uid, worker_dir.st_gid) == (10001, 10001)
+assert stat.S_IMODE(worker_dir.st_mode) == 0o700
+assert not Path("/opt/example-app/.venv/bin/uv").exists()
 '
 request GET / '{"application":"example-app","version":"0.0.0-test"}'
 request GET /counter '{"counter":0}'

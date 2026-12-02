@@ -64,7 +64,7 @@ sudo podman volume create app-data
 sudo podman run -d --name example-app \
   --read-only --read-only-tmpfs=false \
   --cap-drop=ALL --security-opt=no-new-privileges \
-  --tmpfs /run/example-app:rw,nosuid,nodev,noexec,size=1m,uid=10001,gid=10001,mode=0700 \
+  --tmpfs /run/example-app:rw,nosuid,nodev,noexec,size=1m,mode=0700,U \
   --health-cmd "python -c \"import urllib.request; urllib.request.urlopen('http://127.0.0.1:8080/health', timeout=8).close()\"" \
   --health-interval=30s --health-timeout=10s --health-retries=3 \
   -v app-data:/var/lib/example-app:U \
@@ -81,7 +81,7 @@ is not the reference configuration.
 
 The only application-writable mounts are the persistent data directory and
 the ephemeral Gunicorn worker directory /run/example-app. The latter is a
-tmpfs owned by the application UID. Gunicorn receives SIGTERM directly, with
+tmpfs owned by the application UID/GID through Podman’s U mount option. Gunicorn receives SIGTERM directly, with
 a 25-second graceful timeout; allow at least 35 seconds for container stop.
 
 Verify the endpoints using the earlier curl examples, then run:

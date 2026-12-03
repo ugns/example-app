@@ -77,6 +77,9 @@ jobs:
         with:
           persist-credentials: false
       - name: Verify Podman
-        run: sudo podman version
+        run: |
+          sudo podman version
+          sudo podman info --format '{{.Host.OCIRuntime.Name}} {{.Host.Security.AppArmorEnabled}}'
+          sudo runc --version
       - name: Build and test the image
         run: sudo bash scripts/test-container.sh

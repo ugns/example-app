@@ -35,4 +35,4 @@ COPY LICENSE ./
 USER 10001:10001
 EXPOSE 8080
 STOPSIGNAL SIGTERM
-CMD ["gunicorn", "--bind", "0.0.0.0:8080", "--workers", "1", "--worker-tmp-dir", "/run/example-app", "--graceful-timeout", "25", "--access-logfile", "-", "--error-logfile", "-", "app:create_app()"]
+CMD ["gunicorn", "--bind", "0.0.0.0:8080", "--workers", "1", "--no-control-socket", "--worker-tmp-dir", "/run/example-app", "--graceful-timeout", "25", "--access-logfile", "-", "--error-logfile", "-", "app:create_app()"]

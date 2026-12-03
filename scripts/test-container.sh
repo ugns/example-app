@@ -9,6 +9,8 @@ cleanup() {
     local rc=$?
     if (( rc != 0 )); then
         podman logs "$name" >&2 || true
+        podman inspect "$name" --format '{{.OCIRuntime}} {{.AppArmorProfile}}' >&2 || true
+        journalctl -k --since "-5 minutes" --no-pager | grep -Ei 'apparmor.*DENIED' >&2 || true
     fi
     podman rm -f "$name" >/dev/null 2>&1 || true
     podman volume rm "$volume" >/dev/null 2>&1 || true
@@ -31,9 +33,10 @@ c = json.load(sys.stdin)[0]["Config"]
 assert c["User"] == "10001:10001", c
 assert c["Labels"]["org.opencontainers.image.version"] == "0.0.0-test"
 '
+runc --version
 podman volume create "$volume"
 start() {
-    podman run -d --name "$name" --read-only --read-only-tmpfs=false \
+    podman --runtime runc run -d --name "$name" --read-only --read-only-tmpfs=false \
         --cap-drop=ALL --security-opt=no-new-privileges \
         --tmpfs /run/example-app:rw,nosuid,nodev,noexec,size=1m,mode=0700,U \
         --health-cmd "python -c \"import urllib.request; urllib.request.urlopen('http://127.0.0.1:8080/health', timeout=8).close()\"" \
@@ -58,6 +61,9 @@ state = json.load(sys.stdin)[0]["State"]
 assert state["ExitCode"] == 0 and not state["OOMKilled"], state
 '
     podman logs "$name" 2>&1 | grep -F "Shutting down: Master"
+    if podman logs "$name" 2>&1 | grep -E "Control server error|Traceback"; then
+        return 1
+    fi
 }
 start
 podman exec "$name" python -c '

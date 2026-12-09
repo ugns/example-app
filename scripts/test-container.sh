@@ -2,7 +2,9 @@
 # Rootful Podman integration test. Uses isolated, disposable resources.
 set -euo pipefail
 suffix="$$"
-image="localhost/example-app:test-$suffix"
+image="${TEST_IMAGE:-localhost/example-app:test-$suffix}"
+version="${APP_VERSION:-0.0.0-test}"
+arch="${TEST_ARCH:-$(podman info --format '{{.Host.Arch}}')}"
 name="example-app-test-$suffix"
 volume="example-app-test-$suffix"
 cleanup() {
@@ -14,7 +16,9 @@ cleanup() {
     fi
     podman rm -f "$name" >/dev/null 2>&1 || true
     podman volume rm "$volume" >/dev/null 2>&1 || true
-    podman image rm "$image" >/dev/null 2>&1 || true
+    if [[ -z "${TEST_IMAGE:-}" ]]; then
+        podman image rm "$image" >/dev/null 2>&1 || true
+    fi
     return "$rc"
 }
 trap cleanup EXIT
@@ -23,16 +27,20 @@ base="$(awk '$1 == "FROM" && $2 ~ /^docker[.]io\// {print $2; exit}' Containerfi
 podman manifest inspect "$base" | python3 -c '
 import json, sys
 platforms = {(m.get("platform", {}).get("os"), m.get("platform", {}).get("architecture")) for m in json.load(sys.stdin)["manifests"]}
-assert {("linux", "amd64"), ("linux", "arm64")} <= platforms, platforms
-'
-podman build --format oci --build-arg APP_VERSION=0.0.0-test \
-    --build-arg VCS_REF="$(git -c safe.directory="$PWD" rev-parse HEAD)" -t "$image" .
+assert ("linux", sys.argv[1]) in platforms, platforms
+' "$arch"
+if [[ -z "${TEST_IMAGE:-}" ]]; then
+    podman build --format oci --build-arg APP_VERSION="$version" \
+        --build-arg VCS_REF="$(git -c safe.directory="$PWD" rev-parse HEAD)" -t "$image" .
+fi
 podman image inspect "$image" | python3 -c '
 import json, sys
-c = json.load(sys.stdin)[0]["Config"]
+image = json.load(sys.stdin)[0]
+assert image["Architecture"] == sys.argv[2], image["Architecture"]
+c = image["Config"]
 assert c["User"] == "10001:10001", c
-assert c["Labels"]["org.opencontainers.image.version"] == "0.0.0-test"
-'
+assert c["Labels"]["org.opencontainers.image.version"] == sys.argv[1]
+' "$version" "$arch"
 runc --version
 podman volume create "$volume"
 start() {
@@ -83,7 +91,7 @@ assert (worker_dir.st_uid, worker_dir.st_gid) == (10001, 10001)
 assert stat.S_IMODE(worker_dir.st_mode) == 0o700
 assert not Path("/opt/example-app/.venv/bin/uv").exists()
 '
-request GET / '{"application":"example-app","version":"0.0.0-test"}'
+request GET / "$(python3 -c 'import json,sys; print(json.dumps({"application":"example-app","version":sys.argv[1]}))' "$version")"
 request GET /counter '{"counter":0}'
 request POST /counter '{"counter":1}'
 request POST /counter '{"counter":2}'

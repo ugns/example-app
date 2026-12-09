@@ -50,6 +50,16 @@
         "library/python"
       ],
       "enabled": false
+    },
+    {
+      "description": "Keep uv CI and container build versions synchronized",
+      "matchDatasources": [
+        "pypi"
+      ],
+      "matchPackageNames": [
+        "uv"
+      ],
+      "groupName": "uv toolchain"
     }
   ],
   "customManagers": [
@@ -66,6 +76,17 @@
       "datasourceTemplate": "docker",
       "versioningTemplate": "docker",
       "autoReplaceStringTemplate": "FROM docker.io/library/python@{{{newDigest}}} AS base\n# Python base tag: {{{newValue}}}"
+    },
+    {
+      "customType": "regex",
+      "managerFilePatterns": [
+        "/^Containerfile$/"
+      ],
+      "matchStrings": [
+        "# renovate: datasource=pypi depName=uv\\nARG UV_VERSION=(?<currentValue>[^\\s]+)"
+      ],
+      "depNameTemplate": "uv",
+      "datasourceTemplate": "pypi"
     }
   ]
 }

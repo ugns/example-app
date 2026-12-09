@@ -78,6 +78,21 @@ jobs:
           only-fixed: true
           output-format: json
           output-file: dist/scan-${{ matrix.arch }}.json
+      - name: Report blocking vulnerabilities
+        if: always()
+        run: |
+          if test -f "dist/scan-$ARCH.json"; then
+            python3 scripts/report-scan.py "dist/scan-$ARCH.json"
+          fi
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: failure()
+        with:
+          name: failed-scan-${{ matrix.arch }}
+          path: |
+            dist/scan-*.json
+            dist/sbom-*.json
+          if-no-files-found: warn
+          retention-days: 3
       - name: Record build metadata and checksums
         run: |
           printf 'commit=%s\nversion=%s\narchitecture=%s\nrun=%s\n' "$GITHUB_SHA" "$APP_VERSION" "$ARCH" "$GITHUB_RUN_ID" > "dist/build-$ARCH.txt"

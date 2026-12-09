@@ -94,3 +94,17 @@ jobs:
           severity-cutoff: high
           only-fixed: true
           output-format: json
+          output-file: ${{ runner.temp }}/runtime-scan.json
+      - name: Report blocking vulnerabilities
+        if: always()
+        run: |
+          if test -f "$RUNNER_TEMP/runtime-scan.json"; then
+            python3 scripts/report-scan.py "$RUNNER_TEMP/runtime-scan.json"
+          fi
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: runtime-scan
+          path: ${{ runner.temp }}/runtime-scan.json
+          if-no-files-found: warn
+          retention-days: 3

@@ -16,6 +16,16 @@
   },
   "packageRules": [
     {
+      "description": "Separate Python runtime patch upgrades from minor upgrades",
+      "matchPackageNames": [
+        "python",
+        "docker.io/library/python",
+        "library/python",
+        "actions/python-versions"
+      ],
+      "separateMinorPatch": true
+    },
+    {
       "description": "Require approval for Python runtime minor and major upgrades",
       "matchPackageNames": [
         "python",
@@ -27,8 +37,7 @@
         "major",
         "minor"
       ],
-      "dependencyDashboardApproval": true,
-      "separateMinorPatch": true
+      "dependencyDashboardApproval": true
     },
     {
       "description": "Manage digest-only Python base through the annotated regex manager",

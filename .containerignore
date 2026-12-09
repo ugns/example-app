@@ -1,0 +1,6 @@
+*
+!Containerfile
+!app.py
+!pyproject.toml
+!uv.lock
+!LICENSE

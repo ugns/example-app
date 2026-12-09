@@ -3,7 +3,8 @@
   "extends": [
     "config:recommended",
     "helpers:pinGitHubActionDigests",
-    "customManagers:githubActionsVersions"
+    "customManagers:githubActionsVersions",
+    "docker:pinDigests"
   ],
   "semanticCommits": "enabled",
   "dependencyDashboard": {
@@ -12,5 +13,50 @@
   "automerge": false,
   "lockFileMaintenance": {
     "enabled": true
-  }
+  },
+  "packageRules": [
+    {
+      "description": "Require approval for Python runtime minor and major upgrades",
+      "matchPackageNames": [
+        "python",
+        "docker.io/library/python",
+        "library/python",
+        "actions/python-versions"
+      ],
+      "matchUpdateTypes": [
+        "major",
+        "minor"
+      ],
+      "dependencyDashboardApproval": true,
+      "separateMinorPatch": true
+    },
+    {
+      "description": "Manage digest-only Python base through the annotated regex manager",
+      "matchManagers": [
+        "dockerfile"
+      ],
+      "matchPackageNames": [
+        "python",
+        "docker.io/library/python",
+        "library/python"
+      ],
+      "enabled": false
+    }
+  ],
+  "customManagers": [
+    {
+      "customType": "regex",
+      "managerFilePatterns": [
+        "/^Containerfile$/"
+      ],
+      "matchStrings": [
+        "FROM docker\\.io/library/python@(?<currentDigest>sha256:[a-f0-9]{64}) AS base\\n# Python base tag: (?<currentValue>[^\\s]+)"
+      ],
+      "depNameTemplate": "python",
+      "packageNameTemplate": "docker.io/library/python",
+      "datasourceTemplate": "docker",
+      "versioningTemplate": "docker",
+      "autoReplaceStringTemplate": "FROM docker.io/library/python@{{{newDigest}}} AS base\n# Python base tag: {{{newValue}}}"
+    }
+  ]
 }

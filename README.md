@@ -54,8 +54,67 @@ The dependency declaration is pyproject.toml; uv.lock records resolved versions 
 artifact hashes. Update dependencies through Renovate or regenerate with uv lock
 and review the resulting diff. CI installs with --locked.
 
-Container packaging and published releases are forthcoming. Host deployment
-configuration belongs in [example-infrastructure](https://github.com/ugns/example-infrastructure).
+## Container usage
+
+Build the OCI image with Podman:
+
+```sh
+sudo podman build --format oci -t localhost/example-app:dev .
+sudo podman volume create app-data
+sudo podman --runtime runc run -d --name example-app \
+  --read-only --read-only-tmpfs=false \
+  --cap-drop=ALL --security-opt=no-new-privileges \
+  --tmpfs /run/example-app:rw,nosuid,nodev,noexec,size=1m,mode=0700,U \
+  --health-cmd "python -c \"import urllib.request; urllib.request.urlopen('http://127.0.0.1:8080/health', timeout=8).close()\"" \
+  --health-interval=30s --health-timeout=10s --health-retries=3 \
+  -v app-data:/var/lib/example-app:U \
+  -p 127.0.0.1:8080:8080 localhost/example-app:dev
+```
+
+The example deliberately uses rootful Podman with runc, but the application process runs
+as UID/GID 10001:10001 with no capabilities. The root filesystem is read-only.
+The named volume stores the database and its journals; Podman's :U option
+adjusts the volume ownership to the container UID/GID. Use it only on a dedicated
+application volume, not arbitrary shared host directories, since it recursively
+changes ownership. Rootless execution uses different host UID mappings and
+is not the reference configuration.
+
+Use runc on the reference host and CI runner to avoid the reported crun/AppArmor 4
+profile-stacking signal issue with no-new-privileges (see
+https://github.com/podman-container-tools/container-libs/issues/805). This does
+not disable AppArmor or add privileges. Install runc if it is not available.
+Gunicorn's optional control socket is disabled; process management uses signals.
+
+The only application-writable mounts are the persistent data directory and
+the ephemeral Gunicorn worker directory /run/example-app. The latter is a
+tmpfs owned by the application UID/GID through Podman’s U mount option. Gunicorn receives SIGTERM directly, with
+a 25-second graceful timeout; allow at least 35 seconds for container stop.
+
+Verify the endpoints using the earlier curl examples, then run:
+
+```sh
+sudo podman healthcheck run example-app
+sudo podman stop --time 35 example-app
+sudo podman rm example-app
+```
+
+Repeat the run command with the same app-data volume and verify that the counter
+retains its value. Do not delete the named volume unless data loss is intended.
+
+The OCI image does not embed a Docker-specific HEALTHCHECK instruction; Podman
+supplies the health command at runtime (Quadlet will own it in the infrastructure
+repository). The base image uses a digest-only reference for Podman compatibility;
+the adjacent tag comment is maintained with the digest by Renovate.
+The base image is pinned to a multi-platform index digest, and runtime packages
+are installed from uv.lock without development dependencies or source builds.
+The build stage keeps uv out of the runtime image. CI verifies the base index
+includes amd64 and arm64, and performs a real rootful Podman build and runtime
+test on amd64. Native arm64 build verification is deferred to release automation.
+
+Run the disposable integration test from the repository root with
+`sudo bash scripts/test-container.sh`. Published releases are forthcoming.
+
+Host deployment configuration belongs in [example-infrastructure](https://github.com/ugns/example-infrastructure).
 
 See [CONTRIBUTING.md](CONTRIBUTING.md) for contributions and use GitHub Issues to
 report problems. Licensed under Apache-2.0.

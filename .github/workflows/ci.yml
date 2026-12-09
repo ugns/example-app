@@ -14,7 +14,7 @@ permissions:
 
 env:
   # renovate: datasource=pypi depName=uv
-  UV_VERSION: "0.13.12"
+  UV_VERSION: "0.13.13"
 
 jobs:
   python:

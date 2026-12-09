@@ -162,8 +162,29 @@ jobs:
           (cd release && sha256sum --strict -c SHA256SUMS)
           printf '%s' "$GH_TOKEN" | sudo podman login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
           sudo skopeo copy --all --preserve-digests "oci:release/oci:release" "docker://$IMAGE:$VERSION"
-          digest="$(sudo skopeo inspect --raw "docker://$IMAGE:$VERSION" | sha256sum | cut -d ' ' -f1)"
-          test "sha256:$digest" = "$(cat release/index-digest.txt)"
+          # A newly created package may not be readable immediately after push.
+          # Retry reads only, never a digest mismatch or the image upload.
+          expected="$(cat release/index-digest.txt)"
+          manifest="$(mktemp)"
+          trap 'rm -f "$manifest"' EXIT
+          verified=false
+          for delay in 0 5 10 20 30 30; do
+            sleep "$delay"
+            if sudo skopeo inspect --raw "docker://$IMAGE:$VERSION" > "$manifest"; then
+              digest="$(sha256sum "$manifest" | cut -d ' ' -f1)"
+              if [[ "sha256:$digest" != "$expected" ]]; then
+                echo "::error::Published digest mismatch: expected $expected, got sha256:$digest"
+                exit 1
+              fi
+              verified=true
+              break
+            fi
+            echo "::warning::Registry manifest read failed after delay of ${delay}s"
+          done
+          if [[ "$verified" != true ]]; then
+            echo "::error::Published manifest could not be read after six attempts"
+            exit 1
+          fi
           echo "digest=sha256:$digest" >> "$GITHUB_OUTPUT"
           printf '%s@sha256:%s\n' "$IMAGE" "$digest" > release/image-reference.txt
       - name: Attest public image provenance

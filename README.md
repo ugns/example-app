@@ -1,11 +1,43 @@
 # example-app
 
+[![CI](https://github.com/ugns/example-app/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/ugns/example-app/actions/workflows/ci.yml)
+[![Conventional Commits](https://github.com/ugns/example-app/actions/workflows/conventional-commits.yml/badge.svg?branch=main)](https://github.com/ugns/example-app/actions/workflows/conventional-commits.yml)
+[![License: Apache-2.0](https://img.shields.io/badge/License-Apache--2.0-blue.svg)](LICENSE)
+
 Minimal containerized Python application accompanying
 [Infrastructure as Code Without the Overengineering](https://www.linkedin.com/pulse/infrastructure-code-without-overengineering-jeremy-t-bouse-ccc-euq3e).
 
 This educational workload illustrates independent application packaging, persistence,
 health and controlled upgrades. It is not a product and has no authentication;
 do not expose it to unrestricted public traffic.
+
+## About the example
+
+The application repository owns the source, tests, container packaging and
+versioned release artifacts. The companion
+[example-infrastructure](https://github.com/ugns/example-infrastructure)
+repository owns host deployment and operational configuration.
+
+Two reference releases illustrate the application lifecycle:
+
+| Release | Python | Purpose |
+| --- | --- | --- |
+| [v1.0.0](https://github.com/ugns/example-app/releases/tag/v1.0.0) | 3.14.11 | Initial persistent workload |
+| [v1.1.0](https://github.com/ugns/example-app/releases/tag/v1.1.0) | 3.15.3 | Runtime modernization without an API or schema change |
+
+Use the [release artifacts](https://github.com/ugns/example-app/releases)
+for immutable OCI image references, SBOMs and verification metadata.
+Historical releases are retained for the demonstration, not as separately
+maintained security branches.
+
+## HTTP API
+
+| Method | Path | Purpose |
+| --- | --- | --- |
+| GET | `/` | Application name and release version |
+| GET | `/health` | Database-aware health status |
+| GET | `/counter` | Read the persistent counter |
+| POST | `/counter` | Atomically increment the counter |
 
 ## Local development
 
@@ -52,8 +84,9 @@ because this application is not distributed as a Python package.
 
 The dependency declaration is pyproject.toml; uv.lock records resolved versions and
 artifact hashes. Update dependencies through Renovate or regenerate with uv lock
-and review the resulting diff. CI installs with --locked. The uv version is pinned consistently in CI and the
-Containerfile; Renovate groups updates to these two declarations.
+and review the resulting diff. CI installs with `--locked`. The uv version is pinned consistently in CI and
+the Containerfile; Renovate is configured to group updates to these two
+declarations.
 
 ## Container usage
 
@@ -122,5 +155,6 @@ CI scans the actual built image, including installed Python runtime packages and
 
 Host deployment configuration belongs in [example-infrastructure](https://github.com/ugns/example-infrastructure).
 
-See [CONTRIBUTING.md](CONTRIBUTING.md) for contributions and use GitHub Issues to
-report problems. Licensed under Apache-2.0.
+See [CONTRIBUTING.md](CONTRIBUTING.md) for contributions, [SECURITY.md](SECURITY.md)
+for vulnerability reporting, and GitHub Issues for non-security problems.
+Licensed under [Apache-2.0](LICENSE).

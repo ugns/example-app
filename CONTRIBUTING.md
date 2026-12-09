@@ -22,3 +22,6 @@ The application owns code, dependencies, tests, image packaging and release arti
 Host configuration, networking, volumes and deployment policies belong in
 [example-infrastructure](https://github.com/ugns/example-infrastructure).
 Releases and visibility changes require maintainer approval.
+
+Report suspected vulnerabilities through the private channels described in
+[SECURITY.md](SECURITY.md), not through public issues or pull requests.

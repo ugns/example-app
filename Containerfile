@@ -1,4 +1,4 @@
-FROM docker.io/library/python@sha256:4f5e968fa5626f4e8cd05b669f930d985d25643c98017d71e4a013f42c5debe0 AS base
+FROM docker.io/library/python@sha256:f3c13909edec21adff2ae88e171c0af453ba392f40a7ce914147a30dafe7b9ed AS base
 # Python base tag: 3.14.11-slim-trixie
 
 FROM base AS build

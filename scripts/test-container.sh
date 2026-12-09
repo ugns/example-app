@@ -4,7 +4,7 @@ set -euo pipefail
 suffix="$$"
 image="${TEST_IMAGE:-localhost/example-app:test-$suffix}"
 version="${APP_VERSION:-0.0.0-test}"
-arch="${TEST_ARCH:-amd64}"
+arch="${TEST_ARCH:-$(podman info --format '{{.Host.Arch}}')}"
 name="example-app-test-$suffix"
 volume="example-app-test-$suffix"
 cleanup() {

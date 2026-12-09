@@ -1,5 +1,5 @@
-FROM docker.io/library/python@sha256:f57c4c23b985d95deea5bc5249e2f9c8a512b4cc9d5d3fd31900cbd2f5f0a604 AS base
-# Python base tag: 3.14.10-slim-trixie
+FROM docker.io/library/python@sha256:f3c13909edec21adff2ae88e171c0af453ba392f40a7ce914147a30dafe7b9ed AS base
+# Python base tag: 3.14.11-slim-trixie
 
 FROM base AS build
 # renovate: datasource=pypi depName=uv

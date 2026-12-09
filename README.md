@@ -110,14 +110,14 @@ are installed from uv.lock without development dependencies or source builds.
 The build stage keeps uv out of the runtime image. CI verifies the base index
 includes amd64, and performs a real rootful Podman build and runtime
 test on amd64. The reference release supports linux/amd64 only; other architectures
-are outside the current educational scope.
+are outside the current educational scope. To add another architecture later, extend the release matrix with a native runner and ensure the pinned base image supports it.
 
 Run the disposable integration test from the repository root with
 `sudo bash scripts/test-container.sh`. Published releases are produced by the Release workflow.
 
 ## Release and security policy
 
-CI scans the actual built image, including installed Python runtime packages and OS packages, using Grype. High or critical vulnerabilities with available fixes block the build; unfixed findings are not a claim of safety. Release scans and SPDX SBOMs are retained as release assets. The native amd64 release build runs the same runtime tests before publication. The release workflow accepts only reviewed vMAJOR.MINOR.PATCH tags reachable from main, publishes the verified OCI image to GHCR, and creates a draft GitHub release. Public repository builds receive GitHub-native provenance attestations; private builds retain build metadata and checksums, which are not signed attestations. Package visibility and draft publication require maintainer review. Deploy by image digest, not mutable tags.
+CI scans the actual built image, including installed Python runtime packages and OS packages, using Grype. High or critical vulnerabilities with available fixes block the build; unfixed findings are not a claim of safety. Release scans and SPDX SBOMs are retained as release assets. The release matrix currently enables only amd64. Each enabled architecture runs the same native runtime tests, vulnerability scan, and SBOM generation. The assembly job verifies the per-architecture artifacts and builds an OCI index without rebuilding images. The release workflow accepts only reviewed vMAJOR.MINOR.PATCH tags reachable from main, publishes the verified OCI index to GHCR, and creates a draft GitHub release. Public repository builds receive GitHub-native provenance attestations; private builds retain build metadata and checksums, which are not signed attestations. Package visibility and draft publication require maintainer review. Deploy by index digest, not mutable tags.
 
 Host deployment configuration belongs in [example-infrastructure](https://github.com/ugns/example-infrastructure).
 

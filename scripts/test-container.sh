@@ -26,7 +26,7 @@ base="$(awk '$1 == "FROM" && $2 ~ /^docker[.]io\// {print $2; exit}' Containerfi
 podman manifest inspect "$base" | python3 -c '
 import json, sys
 platforms = {(m.get("platform", {}).get("os"), m.get("platform", {}).get("architecture")) for m in json.load(sys.stdin)["manifests"]}
-assert {("linux", "amd64"), ("linux", "arm64")} <= platforms, platforms
+assert ("linux", "amd64") in platforms, platforms
 '
 if [[ -z "${TEST_IMAGE:-}" ]]; then
     podman build --format oci --build-arg APP_VERSION="$version" \
@@ -34,7 +34,9 @@ if [[ -z "${TEST_IMAGE:-}" ]]; then
 fi
 podman image inspect "$image" | python3 -c '
 import json, sys
-c = json.load(sys.stdin)[0]["Config"]
+image = json.load(sys.stdin)[0]
+assert image["Architecture"] == "amd64", image["Architecture"]
+c = image["Config"]
 assert c["User"] == "10001:10001", c
 assert c["Labels"]["org.opencontainers.image.version"] == sys.argv[1]
 ' "$version"

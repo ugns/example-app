@@ -3,7 +3,7 @@ FROM docker.io/library/python@sha256:3d798c82cc312c95993cb79b1b22b02c838fc5fa6f4
 
 FROM base AS build
 # renovate: datasource=pypi depName=uv
-ARG UV_VERSION=0.13.12
+ARG UV_VERSION=0.13.13
 WORKDIR /opt/example-app
 COPY pyproject.toml uv.lock ./
 RUN python -m pip install --no-cache-dir "uv==$UV_VERSION" \

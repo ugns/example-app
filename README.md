@@ -9,7 +9,7 @@ do not expose it to unrestricted public traffic.
 
 ## Local development
 
-Use Python 3.14 and [uv](https://docs.astral.sh/uv/). Install the locked dependencies:
+Use Python 3.15 and [uv](https://docs.astral.sh/uv/). Install the locked dependencies:
 
 ```sh
 uv sync --locked
@@ -52,7 +52,8 @@ because this application is not distributed as a Python package.
 
 The dependency declaration is pyproject.toml; uv.lock records resolved versions and
 artifact hashes. Update dependencies through Renovate or regenerate with uv lock
-and review the resulting diff. CI installs with --locked.
+and review the resulting diff. CI installs with --locked. The uv version is pinned consistently in CI and the
+Containerfile; Renovate groups updates to these two declarations.
 
 ## Container usage
 
@@ -85,8 +86,8 @@ https://github.com/podman-container-tools/container-libs/issues/805). This does
 not disable AppArmor or add privileges. Install runc if it is not available.
 Gunicorn's optional control socket is disabled; process management uses signals.
 
-The only application-writable mounts are the persistent data directory and
-the ephemeral Gunicorn worker directory /run/example-app. The latter is a
+The application uses two explicitly provisioned writable mounts: the persistent data
+directory and the ephemeral Gunicorn worker directory /run/example-app. The latter is a
 tmpfs owned by the application UID/GID through Podman’s U mount option. Gunicorn receives SIGTERM directly, with
 a 25-second graceful timeout; allow at least 35 seconds for container stop.
 
@@ -117,7 +118,7 @@ Run the disposable integration test from the repository root with
 
 ## Release and security policy
 
-CI scans the actual built image, including installed Python runtime packages and OS packages, using Grype. High or critical vulnerabilities with available fixes block the build; unfixed findings are not a claim of safety. Release scans and SPDX SBOMs are retained as release assets. The release matrix enables amd64 and arm64. Each enabled architecture runs the same native runtime tests, vulnerability scan, and SBOM generation. The assembly job verifies the per-architecture artifacts and builds an OCI index without rebuilding images. The release workflow accepts only reviewed vMAJOR.MINOR.PATCH tags reachable from main, publishes the verified OCI index to GHCR, and creates a draft GitHub release. Public repository builds receive GitHub-native provenance attestations; private builds retain build metadata and checksums, which are not signed attestations. Package visibility and draft publication require maintainer review. Deploy by index digest, not mutable tags.
+CI scans the actual built image, including installed Python runtime packages and OS packages, using Grype. High or critical vulnerabilities with available fixes block the build; unfixed findings are not a claim of safety. Release scans and SPDX SBOMs are retained as release assets. The release matrix enables amd64 and arm64. Each enabled architecture runs the same native runtime tests, vulnerability scan, and SBOM generation. The assembly job verifies the per-architecture artifacts and builds an OCI index without rebuilding images. The release workflow accepts only reviewed vMAJOR.MINOR.PATCH tags reachable from main, publishes the verified OCI index to GHCR, and creates a draft GitHub release. Public repository builds receive GitHub-native provenance attestations; private builds retain build metadata and checksums, which are not signed attestations. After publication, the workflow verifies the registry manifest against the assembled index digest; transient read failures are retried with bounded backoff, while a digest mismatch fails immediately. Package visibility and draft publication require maintainer review. Deploy by index digest, not mutable tags.
 
 Host deployment configuration belongs in [example-infrastructure](https://github.com/ugns/example-infrastructure).
 
